@@ -1,0 +1,25 @@
+# Python
+backend/.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+backend/data/
+backend/models/*
+!backend/models/.gitkeep
+
+# Node
+node_modules/
+frontend/dist/
+
+# Env and editors
+.env
+.env.*
+!.env.example
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Local assistant files
+.claude/
+CLAUDE.md
