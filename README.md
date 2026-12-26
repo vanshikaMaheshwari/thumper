@@ -19,6 +19,40 @@ What a judge can do in the demo (all controls sit in the strip above the map):
 | *(automatic)* **Spice dispatch** | Five harvesters, five fields. Every 5 s an optimiser re-prices every convoy-field pairing (expected kg per tick, net of predicted worm risk) and re-plans the fleet. Drop a thumper next to a field and the convoy heading there switches to another one. |
 | **God view** | Shows the true worm positions as pulsing rings (pink = hunting), which the predictor never sees. |
 
+## 90-second demo script
+
+**Before you present**
+
+- Train the model once (`python -m thumper.predict.train`) so the header says
+  `risk model: ml:...`. Without it the app runs on the rule-based model, which works but is
+  a weaker story.
+- Start the backend and frontend, open http://localhost:5180 full screen, press **Reset**.
+  Leave **Risk heatmap** on and **God view** off.
+- Let it run about 40 seconds before you start. By then there are ledger records, and
+  usually one skim has already been flagged.
+- If you lose your place, press **Pause**. Everything freezes so you can point and talk.
+
+| Time | Do | Say | Point at |
+|---|---|---|---|
+| 0:00 | Nothing, just let it run. | "Arrakis: spice harvesters and water tankers cross open sand. Sandworms hunt by vibration, and nobody can see them coming." | Orange harvesters, blue tankers, the station in the middle, the four sietches in the corners. |
+| 0:10 | Untick, then tick **Risk heatmap**. | "Red is where our model predicts a worm will surface in the next 3 seconds. It only sees noisy vibration sensors and past sightings, and it beats a hand-written rule by 2.3× on average precision." | The red patches; a red ring if a worm has just surfaced. |
+| 0:22 | **Drop thumper**, then click open sand just ahead of a moving convoy. | "A thumper is a decoy: it pounds the sand. Risk spikes around it, and every convoy whose route crosses it reroutes on the same tick." | The rings, the convoy's dashed route bending away, "rerouted" in Events. |
+| 0:32 | Tick **God view** for a few seconds, then untick. | "These are the real worms, hidden from the model. They're turning towards the thumper." | Pink rings moving towards the thumper. |
+| 0:40 | Scroll to **Spice dispatch**. | "Each harvester goes to the field worth the most once you price in worm risk. That's an assignment problem, solved exactly. Over 12 maps it delivered 20% more spice than sending each convoy to its nearest field, and lost 58% fewer harvesters." | The "+N%" figure; a "switched to …" line in Events if one appears. |
+| 0:52 | Press **Drought**. | "The wind-trap's output just halved. The LP reshares water so every town gets the same share of its need: 55% each. First-come would leave one town with nothing." | Water panel: equal quota bars, "55% vs 0%". |
+| 1:05 | Scroll to **Ledger**. Tick **only flagged**. | "Every delivery records what was loaded and what arrived. A crew skimmed this load, and an IsolationForest flagged it. The record itself is perfectly valid." | The ⚠ suspicious row, loaded → delivered. |
+| 1:15 | Press **Sabotage a record**, then **Verify ledger**. | "Now someone quietly edits an old record. Every record is hashed into the next one, so Verify names exactly which one was changed. Halving it usually gets the anomaly detector to flag it too." | "Ledger broken at record #N" under the map and in the Ledger panel. |
+| 1:25 | Press **End drought**. | "Predict, route, share, audit: live, on one map." | |
+
+**If something doesn't happen on cue**
+
+- *No reroute when you drop the thumper:* the convoy's route didn't cross the danger.
+  Drop another one right on its dashed line, or say "it was already clear of it" and move on.
+- *No flagged record yet:* the detector needs 8 deliveries of one kind before it judges.
+  Do the sabotage first, which gets flagged as well, then show the filter.
+- *Spice panel shows no gain right now:* the nearest fields happen to be the safest at that
+  moment. Quote the 12-map benchmark instead.
+
 ## Run it locally
 
 You need **Python 3.11+** and **Node 20+** (22 LTS recommended, see `.nvmrc`).
