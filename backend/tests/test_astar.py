@@ -88,3 +88,21 @@ def test_result_is_optimal_under_risk_cost():
                         dist[(nx, ny)] = nd
                         heapq.heappush(heap, (nd, (nx, ny)))
     assert math.isclose(path_cost(best, risk, vib, 3.0, 1.0), dist[(11, 11)])
+
+
+def test_arrival_time_pricing_discounts_far_forecast_spikes():
+    """A forecast spike far down the route matters less than the same spike right ahead."""
+    import numpy as np
+
+    from thumper.pathing.astar import arrival_weights, path_cost
+
+    path = [(x, 0) for x in range(30)]
+    usual = np.zeros((1, 30))
+    near, far = np.zeros((1, 30)), np.zeros((1, 30))
+    near[0, 2] = 1.0
+    far[0, 25] = 1.0
+    w = arrival_weights(100, 2, 15)
+    assert w[0] == 1.0 and w[25] < 0.05
+    assert path_cost(path, far, None, 10, 0, usual, w) < path_cost(path, near, None, 10, 0, usual, w)
+    # without arrival weighting both spikes cost the same
+    assert path_cost(path, far, None, 10, 0) == path_cost(path, near, None, 10, 0)

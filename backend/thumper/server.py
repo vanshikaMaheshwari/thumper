@@ -98,7 +98,10 @@ async def lifespan(_: FastAPI):
 app = FastAPI(title="Thumper", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
+    # Local dev, plus any deployed frontend listed in THUMPER_CORS_ORIGINS (comma-separated),
+    # e.g. THUMPER_CORS_ORIGINS=https://thumper.vercel.app
     allow_origin_regex=r"http://(localhost|127\.0\.0\.1)(:\d+)?",
+    allow_origins=[o.strip() for o in os.environ.get("THUMPER_CORS_ORIGINS", "").split(",") if o.strip()],
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -144,6 +147,20 @@ def drop_thumper(body: ThumperIn) -> dict:
 @app.post("/api/drought")
 def drought(body: DroughtIn) -> dict:
     return runner.world.drought(body.factor)
+
+
+class ModelIn(BaseModel):
+    name: str = Field(..., description='"ml" or "rule"')
+
+
+@app.post("/api/model")
+def set_model(body: ModelIn) -> dict:
+    """Switch between the trained ML model and the hand-written rule, live."""
+    try:
+        key = runner.world.set_model(body.name)
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e)) from e
+    return {"model": runner.world.model.name, "modelKey": key, "models": list(runner.world.models)}
 
 
 @app.get("/api/water")

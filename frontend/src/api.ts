@@ -1,11 +1,21 @@
 import type { AnomalyFlag, LedgerEntry, ThumperView, VerifyResult, WaterSummary } from "./types";
 
+/** Where the backend lives. Empty in development (Vite proxies /api and /ws); set
+ * VITE_BACKEND_URL (e.g. https://thumper-api.onrender.com) when the frontend is hosted apart. */
+export const BACKEND_URL = (import.meta.env.VITE_BACKEND_URL ?? "").replace(/\/$/, "");
+
+export function socketUrl(): string {
+  if (BACKEND_URL) return BACKEND_URL.replace(/^http/, "ws") + "/ws";
+  const proto = location.protocol === "https:" ? "wss" : "ws";
+  return `${proto}://${location.host}/ws`;
+}
+
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(path, { headers: { "Content-Type": "application/json" }, ...init });
+    res = await fetch(BACKEND_URL + path, { headers: { "Content-Type": "application/json" }, ...init });
   } catch {
-    throw new Error("Can't reach the backend. Is it running on port 8000?");
+    throw new Error("Can't reach the backend. Is it running?");
   }
   const body = await res.json().catch(() => ({}));
   if (!res.ok) {
@@ -26,5 +36,6 @@ export const api = {
     post<LedgerEntry>("/api/ledger/sabotage", { index, amount, rehash }),
   reset: (seed?: number) => post<{ ok: boolean; seed: number }>("/api/reset", { seed }),
   pause: () => post<{ paused: boolean }>("/api/pause"),
+  setModel: (name: "ml" | "rule") => post<{ model: string; modelKey: string }>("/api/model", { name }),
   resume: () => post<{ paused: boolean }>("/api/resume"),
 };

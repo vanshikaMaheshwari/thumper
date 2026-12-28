@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { usePick, useT } from "./lens";
+import { useEffect, useRef, useState } from "react";
 import { api } from "./api";
 import type { AnomalyFlag, LedgerEntry, VerifyResult } from "./types";
 
@@ -12,10 +13,25 @@ interface Props {
 }
 
 export function LedgerPanel({ ledgerSize, flaggedCount, version, result, onVerify, onSabotaged }: Props) {
+  const t = useT();
+  const pick = usePick();
   const [entries, setEntries] = useState<LedgerEntry[]>([]);
   const [flags, setFlags] = useState<Record<string, AnomalyFlag>>({});
   const [onlyFlagged, setOnlyFlagged] = useState(false);
   const [error, setError] = useState("");
+  const scroller = useRef<HTMLDivElement>(null);
+
+  // When Verify finds tampering, bring the bad row into view inside the table (not the page).
+  useEffect(() => {
+    if (!result || result.ok || result.first_bad_index === null) return;
+    setOnlyFlagged(false);
+    const id = setTimeout(() => {
+      const box = scroller.current;
+      const row = box?.querySelector<HTMLElement>(`[data-index="${result.first_bad_index}"]`);
+      if (box && row) box.scrollTop = row.offsetTop - box.clientHeight / 2;
+    }, 50);
+    return () => clearTimeout(id);
+  }, [result]);
 
   const load = () =>
     api
@@ -73,7 +89,7 @@ export function LedgerPanel({ ledgerSize, flaggedCount, version, result, onVerif
       {shown.length === 0 && (
         <p className="muted">{onlyFlagged ? "Nothing suspicious yet." : "No deliveries yet. Records appear as convoys arrive."}</p>
       )}
-      <div className="ledger-scroll">
+      <div className="ledger-scroll" ref={scroller}>
         <table>
           <thead>
             <tr>
@@ -88,16 +104,16 @@ export function LedgerPanel({ ledgerSize, flaggedCount, version, result, onVerif
             {shown.map((e) => {
               const flag = flags[e.index];
               return (
-                <tr key={e.index} className={broken.has(e.index) ? "flagged" : ""}>
+                <tr key={e.index} data-index={e.index} className={broken.has(e.index) ? "flagged" : ""}>
                   <td>{e.index}</td>
-                  <td title={`${e.convoy}: ${e.sender} → ${e.receiver} at tick ${e.tick}`}>
-                    {e.kind === "spice" ? "🟠" : "💧"} {e.sender} → {e.receiver}
+                  <td title={t(`${e.convoy}: ${e.sender} → ${e.receiver} at tick ${e.tick}`)}>
+                    {e.kind === "spice" ? "🟠" : "💧"} {t(e.sender)} → {t(e.receiver)}
                     {flag && (
-                      <span className="tag warn-tag" title={flag.reason}>
-                        ⚠ suspicious
+                      <span className="tag warn-tag" title={t(flag.reason)}>
+                        {pick("⚠ suspicious", "⚠ possible diversion")}
                       </span>
                     )}
-                    <div className="muted small-text">{e.convoy}</div>
+                    <div className="muted small-text">{t(e.convoy)}</div>
                   </td>
                   <td className="num">
                     {e.loaded} → <strong className={flag ? "warn" : ""}>{e.amount}</strong> {e.unit}

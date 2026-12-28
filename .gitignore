@@ -6,6 +6,9 @@ __pycache__/
 backend/data/
 backend/models/*
 !backend/models/.gitkeep
+# The trained model ships with the repo so a fresh clone runs the ML model, not the rule.
+!backend/models/worm_risk.joblib
+!backend/models/report.json
 
 # Node
 node_modules/

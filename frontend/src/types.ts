@@ -74,6 +74,9 @@ export interface TickMsg {
   flaggedCount: number;
   towns: TownView[];
   spice: SpiceSummary;
+  model: string; // e.g. "ml:HistGradientBoostingClassifier" or "baseline-rule"
+  modelKey: "ml" | "rule";
+  models: ("ml" | "rule")[];
   water: WaterSummary;
 }
 

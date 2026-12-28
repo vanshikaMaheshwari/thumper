@@ -38,6 +38,11 @@ def _extra_cost(shape: tuple[int, int], risk, own_vibration, lam: float, mu: flo
     return extra
 
 
+def arrival_weights(n: int, ticks_per_step: float, tau: float) -> list[float]:
+    """How much to trust the CURRENT risk at a tile reached after k steps: 1 now, fading to 0."""
+    return [math.exp(-k * ticks_per_step / tau) for k in range(n)]
+
+
 def astar(
     start: Pos,
     goal: Pos,
@@ -46,8 +51,14 @@ def astar(
     own_vibration: np.ndarray | None = None,
     lam: float = 0.0,
     mu: float = 0.0,
+    usual_risk: np.ndarray | None = None,
+    weights: list[float] | None = None,
 ) -> list[Pos] | None:
-    """Cheapest path from start to goal (both included), or None if unreachable."""
+    """Cheapest path from start to goal (both included), or None if unreachable.
+
+    With `usual_risk` and `weights`, a tile reached after k steps is priced with
+    weights[k] x risk-now + (1 - weights[k]) x usual-risk: the risk expected on ARRIVAL.
+    """
     h, w = passable.shape
     for x, y in (start, goal):
         if not (0 <= x < w and 0 <= y < h) or not passable[y, x]:
@@ -55,9 +66,17 @@ def astar(
     if start == goal:
         return [start]
 
-    extra = _extra_cost((h, w), risk, own_vibration, lam, mu).tolist()
+    timed = usual_risk is not None and weights is not None and risk is not None and lam
+    if timed:
+        # base = distance-free part paid whatever the timing; delta = how far risk-now is above usual
+        extra = _extra_cost((h, w), usual_risk, own_vibration, lam, mu).tolist()
+        delta = (lam * (np.asarray(risk, dtype=float) - np.asarray(usual_risk, dtype=float))).tolist()
+        last_w = len(weights) - 1
+    else:
+        extra = _extra_cost((h, w), risk, own_vibration, lam, mu).tolist()
     ok = passable.tolist()
     g: dict[Pos, float] = {start: 0.0}
+    steps: dict[Pos, int] = {start: 0}
     came: dict[Pos, Pos] = {}
     closed: set[Pos] = set()
     tie = count()
@@ -82,22 +101,33 @@ def astar(
             if dx and dy and not (ok[cy][nx] and ok[ny][cx]):
                 continue  # no cutting corners past a mountain
             ng = g[cur] + dist + extra[ny][nx]
+            if timed:
+                k = steps[cur] + 1
+                ng += weights[min(k, last_w)] * delta[ny][nx]
+                ng = max(ng, g[cur] + dist)  # never cheaper than the bare distance
             nxt = (nx, ny)
             if ng < g.get(nxt, math.inf):
                 g[nxt] = ng
+                steps[nxt] = steps[cur] + 1
                 came[nxt] = cur
                 heapq.heappush(heap, (ng + octile(nxt, goal), next(tie), nxt))
     return None
 
 
-def path_cost(path: list[Pos], risk=None, own_vibration=None, lam: float = 0.0, mu: float = 0.0) -> float:
+def path_cost(
+    path: list[Pos], risk=None, own_vibration=None, lam: float = 0.0, mu: float = 0.0,
+    usual_risk=None, weights: list[float] | None = None,
+) -> float:
     """Cost of following `path` under the same cost function A* uses."""
     if not path:
         return math.inf
     total = 0.0
-    for (ax, ay), (bx, by) in zip(path, path[1:]):
+    for k, ((ax, ay), (bx, by)) in enumerate(zip(path, path[1:]), start=1):
         total += SQRT2 if ax != bx and ay != by else 1.0
-        if risk is not None:
+        if risk is not None and usual_risk is not None and weights is not None:
+            wk = weights[min(k, len(weights) - 1)]
+            total += lam * max(0.0, wk * float(risk[by][bx]) + (1 - wk) * float(usual_risk[by][bx]))
+        elif risk is not None:
             total += lam * float(risk[by][bx])
         if own_vibration is not None:
             total += mu * float(own_vibration[by][bx])

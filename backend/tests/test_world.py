@@ -97,8 +97,10 @@ def test_no_rapid_repeat_reroutes_without_danger():
     w.drop_thumper(*target)
     after_drop = convoy.reroutes
     for _ in range(config.REROUTE_COOLDOWN - 1):
+        # Judge danger on the route the convoy was on when it decided, with the fresh risk
+        # (after a dodge, the danger is by definition no longer on the new route).
+        ahead = convoy.remaining[: config.DANGER_LOOKAHEAD + 1]
         w.step()
-        ahead = convoy.remaining[: config.DANGER_LOOKAHEAD]
         if max(float(w.risk[y, x]) for x, y in ahead) < config.DANGER_RISK:
             assert convoy.reroutes == after_drop
         else:

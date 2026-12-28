@@ -5,6 +5,7 @@ model plugged into the same planner, and counts convoys swallowed and spice deli
 
     python -m thumper.predict.benchmark                 # 12 worlds, ~25 minutes with the ML model
     python -m thumper.predict.benchmark --seeds 21 22    # quicker look
+    python -m thumper.predict.benchmark --planners       # rule/ML x now/arrival-time, in parallel
 """
 
 from __future__ import annotations
@@ -39,6 +40,7 @@ def run(model: RiskModel, seed: int, ticks: int) -> dict:
     sand = np.argwhere(world.terrain.sand)
     lost = delivered = 0
     spice = 0.0
+    reroutes = 0
     for _ in range(ticks):
         if world.tick % THUMPER_EVERY == 0:
             y, x = sand[rng.integers(len(sand))]
@@ -47,11 +49,40 @@ def run(model: RiskModel, seed: int, ticks: int) -> dict:
         for e in world.events:
             if e["kind"] == "convoy_lost":
                 lost += 1
+            elif e["kind"] == "reroute":
+                reroutes += 1
             elif e["kind"] == "delivery":
                 delivered += 1
         world.clear_events()
     spice = sum(e.amount for e in world.ledger.entries if e.kind == "spice")
-    return {"lost": lost, "delivered": delivered, "spice_kg": round(spice, 1)}
+    return {"lost": lost, "delivered": delivered, "spice_kg": round(spice, 1), "reroutes": reroutes}
+
+
+def _planner_job(job: tuple[str, bool, int, int]) -> tuple[str, bool, int, dict]:
+    """One (model, planner, seed) run, in its own process."""
+    model_key, arrival, seed, ticks = job
+    config.ARRIVAL_PLANNING = arrival
+    model = BaselineRiskModel() if model_key == "rule" else load_model()
+    return model_key, arrival, seed, run(model, seed, ticks)
+
+
+def compare_planners(seeds: list[int], ticks: int) -> dict:
+    """Does planning with ARRIVAL-time risk save convoys? Same worlds, same thumper drops."""
+    from concurrent.futures import ProcessPoolExecutor
+
+    keys = ["rule"] + (["ml"] if load_model().name.startswith("ml:") else [])
+    jobs = [(k, a, s, ticks) for k in keys for a in (False, True) for s in seeds]
+    out: dict = {}
+    with ProcessPoolExecutor() as pool:
+        for key, arrival, seed, r in pool.map(_planner_job, jobs):
+            name = f"{key} / {'arrival-time' if arrival else 'risk now'}"
+            agg = out.setdefault(name, {"convoys_lost": 0, "deliveries": 0, "spice_kg": 0.0, "reroutes": 0, "per_seed_lost": []})
+            agg["convoys_lost"] += r["lost"]
+            agg["deliveries"] += r["delivered"]
+            agg["spice_kg"] = round(agg["spice_kg"] + r["spice_kg"], 1)
+            agg["reroutes"] += r["reroutes"]
+            agg["per_seed_lost"].append(r["lost"])
+    return {"ticks_per_seed": ticks, "seeds": seeds, "results": out}
 
 
 def compare(models: list[RiskModel], seeds: list[int], ticks: int) -> dict:
@@ -74,7 +105,11 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--ticks", type=int, default=1500)
     parser.add_argument("--seeds", type=int, nargs="+", default=BENCHMARK_SEEDS)
+    parser.add_argument("--planners", action="store_true", help="compare risk-now vs arrival-time planning")
     args = parser.parse_args()
+    if args.planners:
+        print(json.dumps(compare_planners(args.seeds, args.ticks), indent=2))
+        return
     models: list[RiskModel] = [NoRiskModel(), BaselineRiskModel()]
     ml = load_model()
     if ml.name.startswith("ml:"):

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { socketUrl } from "./api";
 import type { InitMsg, SimEvent, StatusMsg, Terrain, TickMsg } from "./types";
 
 export interface SimState {
@@ -21,8 +22,7 @@ export function useSim(): SimState {
     let closed = false;
 
     const connect = () => {
-      const proto = location.protocol === "https:" ? "wss" : "ws";
-      socket = new WebSocket(`${proto}://${location.host}/ws`);
+      socket = new WebSocket(socketUrl());
       socket.onopen = () => {
         retry.current = 0;
         setState((s) => ({ ...s, connected: true }));
@@ -33,7 +33,7 @@ export function useSim(): SimState {
           if (msg.type === "status") return { ...s, paused: msg.paused };
           if (msg.type === "init") {
             const { terrain, model, paused, ...rest } = msg;
-            return { connected: true, paused: !!paused, terrain, model, frame: { ...rest, type: "tick" }, log: [] };
+            return { connected: true, paused: !!paused, terrain, model, frame: { ...rest, model, type: "tick" }, log: [] };
           }
           const log = msg.events.length ? [...[...msg.events].reverse(), ...s.log].slice(0, 60) : s.log;
           return { ...s, frame: msg, log };

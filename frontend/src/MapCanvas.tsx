@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useT } from "./lens";
 import type { Terrain, TickMsg } from "./types";
 
 export const TILE = 14;
@@ -63,6 +64,8 @@ function pulseRings(
 
 export function MapCanvas({ terrain, frame, showRisk, showWorms, thumperMode, onTileClick }: Props) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const [hover, setHover] = useState<{ left: number; top: number; text: string } | null>(null);
+  const t = useT();
   const base = useMemo(() => paintTerrain(terrain), [terrain]);
   const W = terrain.width * TILE;
   const H = terrain.height * TILE;
@@ -75,10 +78,13 @@ export function MapCanvas({ terrain, frame, showRisk, showWorms, thumperMode, on
     const c = (v: number) => v * TILE + TILE / 2;
 
     if (showRisk) {
+      // Dim the sand so the prediction stands out, then paint risk in magenta (never a sand colour).
+      ctx.fillStyle = "rgba(25, 12, 30, 0.35)";
+      ctx.fillRect(0, 0, W, H);
       for (let i = 0; i < frame.risk.length; i++) {
         const r = frame.risk[i];
-        if (r < 0.08) continue;
-        ctx.fillStyle = `rgba(170, 18, 52, ${Math.min(0.75, r * 0.8)})`;
+        if (r < 0.06) continue;
+        ctx.fillStyle = `rgba(255, 30, 160, ${Math.min(0.85, 0.15 + r * 0.75)})`;
         ctx.fillRect((i % terrain.width) * TILE, Math.floor(i / terrain.width) * TILE, TILE, TILE);
       }
     }
@@ -191,13 +197,39 @@ export function MapCanvas({ terrain, frame, showRisk, showWorms, thumperMode, on
     });
   }, [base, frame, showRisk, showWorms, terrain, W, H]);
 
+  /** What's under the cursor, in words (convoys first: they're what people point at). */
+  const describe = (x: number, y: number): string | null => {
+    const near = (px: number, py: number, r: number) => Math.abs(px - x) <= r && Math.abs(py - y) <= r;
+    const cv = frame.convoys.find((c) => c.status !== "idle" && near(c.x, c.y, 1));
+    if (cv) {
+      const where =
+        cv.status === "moving" ? (cv.heading === "outbound" ? `heading to ${cv.target}` : "heading home") : cv.status;
+      const load = cv.cargo > 0 ? ` · carrying ${cv.cargo} ${cv.kind === "spice" ? "kg spice" : "L water"}` : "";
+      return `${cv.name}: ${where}${load} · rerouted ${cv.reroutes}×`;
+    }
+    const town = frame.towns.find((t) => near(t.x, t.y, 1));
+    if (town) {
+      const state = town.dry ? " · OUT OF WATER" : !town.reachable ? " · cut off" : "";
+      return `${town.name}${t("sietch") === "village" ? "" : " (town)"}: ${Math.round((town.reserve / town.need) * 100)}% of a day's water stored${state}`;
+    }
+    const st = terrain.reservoir;
+    if (near(st.x, st.y, 1)) return `${st.name}: makes ${Math.round(frame.water.supply).toLocaleString()} L of water a day`;
+    const field = frame.spice.fields.find((f) => near(f.x, f.y, 1));
+    if (field) return `${field.name} (spice field): ${field.yield} kg a stint · predicted risk ${Math.round(field.risk * 100)}%`;
+    if (frame.thumpers.some((t) => near(t.x, t.y, 1))) return "Thumper: a decoy pounding the sand to lure worms";
+    const i = y * terrain.width + x;
+    const ground = terrain.blocked[i] ? "Mountain (impassable)" : terrain.rock[i] ? "Rock (worms can't reach it)" : "Open sand";
+    return `${ground} · predicted worm risk ${Math.round(frame.risk[i] * 100)}%`;
+  };
+
   return (
+    <div className="map-box" onMouseLeave={() => setHover(null)}>
     <canvas
       ref={ref}
       width={W}
       height={H}
       className={thumperMode ? "map thumper-mode" : "map"}
-      aria-label={thumperMode ? "Arrakis map. Click open sand to drop a thumper." : "Arrakis map"}
+      aria-label={t(thumperMode ? "Arrakis map. Click open sand to drop a thumper." : "Arrakis map")}
       onClick={(e) => {
         if (!thumperMode) return;
         const rect = e.currentTarget.getBoundingClientRect();
@@ -205,6 +237,19 @@ export function MapCanvas({ terrain, frame, showRisk, showWorms, thumperMode, on
         const y = Math.floor(((e.clientY - rect.top) / rect.height) * terrain.height);
         onTileClick(x, y);
       }}
+      onMouseMove={(e) => {
+        const rect = e.currentTarget.getBoundingClientRect();
+        const x = Math.floor(((e.clientX - rect.left) / rect.width) * terrain.width);
+        const y = Math.floor(((e.clientY - rect.top) / rect.height) * terrain.height);
+        const text = x >= 0 && y >= 0 && x < terrain.width && y < terrain.height ? describe(x, y) : null;
+        setHover(text ? { left: e.clientX - rect.left + 14, top: e.clientY - rect.top + 14, text } : null);
+      }}
     />
+    {hover && (
+      <div className="map-tip" style={{ left: hover.left, top: hover.top }} role="tooltip">
+        {t(hover.text)}
+      </div>
+    )}
+    </div>
   );
 }

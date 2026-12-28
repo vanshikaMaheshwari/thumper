@@ -1,0 +1,13 @@
+# Render blueprint for the backend (render.com -> New -> Blueprint -> pick this repo).
+services:
+  - type: web
+    name: thumper-api
+    runtime: python
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn thumper.server:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8"
+      - key: THUMPER_CORS_ORIGINS
+        sync: false # set to your Vercel URL, e.g. https://thumper.vercel.app

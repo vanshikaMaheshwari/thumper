@@ -75,3 +75,8 @@ SPICE_ASSIGNMENT = "optimise"  # "optimise" (yield vs worm risk) or "nearest" (n
 ASSIGN_EVERY = 25  # ticks between re-pricing every convoy-field pairing
 ASSIGN_GAIN = 0.10  # switch convoys already on the way only if the fleet gains 10%+
 ASSIGN_HAZARD = 1.0  # how strongly predicted risk turns into expected losses
+
+# Planning with the risk at ARRIVAL time, not the risk now
+ARRIVAL_PLANNING = True  # False = price every tile with the current prediction (old planner)
+ARRIVAL_TAU_TICKS = 15.0  # the prediction horizon: trust "risk now" this long, then fade it
+SLOW_RISK_TICKS = 150  # the "usual risk" of a tile is a moving average over about a day

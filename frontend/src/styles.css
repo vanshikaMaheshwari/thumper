@@ -107,3 +107,33 @@ tr.flagged td { background: #5a1a1a; }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
 }
+
+/* --- judge-facing polish --- */
+.title { display: flex; flex-direction: column; }
+.tagline { margin: 0; font-size: 13px; color: var(--muted, #b9a58f); letter-spacing: 0.02em; }
+button.primary { background: var(--spice); color: #1b0d05; font-weight: 700; }
+.segmented { display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px; border: 1px solid var(--line); border-radius: 8px; }
+.segmented .muted { font-size: 13px; margin-right: 4px; }
+button.seg { padding: 4px 10px; background: transparent; color: #f3e6d3; border: 1px solid var(--line); }
+button.seg.on { background: #ff1ea0; color: #fff; border-color: #ff1ea0; }
+button.seg:disabled { opacity: 0.4; cursor: not-allowed; }
+.map-stage { position: relative; }
+.map-box { position: relative; }
+.map-tip { position: absolute; pointer-events: none; z-index: 3; max-width: 280px; background: rgba(20, 12, 8, 0.95); color: #fdf0dc;
+  border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font-size: 13px; line-height: 1.35; box-shadow: 0 4px 14px rgba(0,0,0,0.45); }
+.caption { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); width: min(92%, 720px); z-index: 2;
+  background: rgba(15, 8, 4, 0.88); color: #fff6e6; border-left: 4px solid var(--spice); border-radius: 6px;
+  padding: 10px 14px; font-size: 16px; line-height: 1.4; box-shadow: 0 6px 20px rgba(0,0,0,0.5); }
+.banner { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); z-index: 4; display: flex; flex-direction: column;
+  gap: 2px; align-items: center; padding: 12px 22px; border-radius: 10px; font-size: 16px; color: #fff; border: 2px solid transparent;
+  box-shadow: 0 8px 26px rgba(0,0,0,0.55); cursor: pointer; }
+.banner strong { font-size: 22px; }
+.banner-bad { background: #a3122c; border-color: #ff8a9a; animation: shake 0.4s ease-in-out 2; }
+.banner-ok { background: #1f6b3a; border-color: #8fe08f; }
+@keyframes shake { 0%, 100% { transform: translateX(-50%); } 25% { transform: translateX(calc(-50% - 6px)); } 75% { transform: translateX(calc(-50% + 6px)); } }
+@media (prefers-reduced-motion: reduce) { .banner-bad { animation: none; } }
+tr.flagged td { background: #6b1020; color: #fff; }
+.legend { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 0; margin: 8px 0 0; font-size: 13px; }
+.legend li { display: inline-flex; align-items: center; gap: 5px; }
+.convoys-box summary { cursor: pointer; font-size: 14px; margin: 4px 0; }
+.ev-model { color: #ff7ac8; }

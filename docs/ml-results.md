@@ -32,38 +32,44 @@ seeds below.
 AUC is a tie because it is dominated by thousands of quiet tiles that both models get
 right. The difference is at the top of the ranking, which is where routing decisions are made.
 
-## Downstream: convoy losses are a tie
+## Downstream: convoy losses are a tie (36 maps)
 
-The same A* planner and the same λ were used for every model.
+Full simulation (5 harvesters, 4 tankers, spice optimiser, a random thumper every 40 ticks),
+36 maps never used in training (seeds 21–56), 1,500 ticks each, the same thumper drops for
+every setup. Two planners were tried with each model:
 
-**Current planner** (with the reroute cooldown and minor-detour damping added on 26 Dec):
+- **Risk now:** every tile on the route is priced with the current prediction.
+- **Arrival-time:** a tile the convoy reaches after k steps is priced with
+  w·(risk now) + (1−w)·(usual risk), where w = exp(−2k/15) fades over the model's 15-tick
+  horizon, and "usual risk" is a slow moving average of past predictions. Near tiles use the
+  forecast; far tiles use what that place is normally like, because by the time the convoy
+  gets there the forecast is stale.
 
-| Risk model | Convoys lost (12 worlds) | Deliveries |
-|---|---|---|
-| Baseline rule | 26 | 397 |
-| ML model | 27 | 397 |
+| Setup | Convoys lost | Deliveries | Spice (kg) | Reroutes |
+|---|---|---|---|---|
+| Rule, risk now | 323 | 2,977 | 253,056 | 3,899 |
+| Rule, arrival-time | 341 | 2,984 | 254,134 | 1,196 |
+| ML, risk now | 339 | 2,854 | 243,074 | 6,362 |
+| **ML, arrival-time** (what the app runs) | **310** | 2,908 | 247,937 | 3,484 |
 
-**Earlier planner** (no cooldown; convoys rerouted on every risk flicker):
+Paired by map, ML + arrival-time against the rule (risk now) loses fewer convoys on 16 maps
+and more on 16, saving 0.36 convoys per map, ±1.47 at 95% confidence. **That is noise, not a
+win.** None of the loss differences in the table is statistically meaningful.
 
-| Risk model | Convoys lost (12 worlds) | Deliveries |
-|---|---|---|
-| Baseline rule | 33 | 392 |
-| ML model | 25 | 397 |
-| ML, danger zone widened 5×5 | 32 | 362 |
-| max(ML, rule) | 32 | 385 |
+What the arrival-time planner clearly does: it **cuts reroutes by 45% (ML) and 69% (rule)**
+with no measurable cost in safety, and deliveries go up slightly for both. The app runs it
+for that reason: steadier routes, same safety (`ARRIVAL_PLANNING` in `config.py`).
 
-With the earlier planner, ML looked 24% better. But that planner was handicapping the rule
-with constant reroutes. With steadier routing both models land at about 26 losses. A "no risk"
-planner that ignores worms lost 19 convoys on 5 of these worlds, against 12 for the rule
-and 14 for ML, so using any risk map clearly helps.
+Earlier, smaller runs (3 harvesters, 12 maps) showed a similar tie (26 rule vs 27 ML).
 
 ## How to say it honestly
 
 - At prediction, ML clearly wins on maps it never saw: 2.3× the average precision.
-- Downstream it does **not** yet save more convoys than the rule: 27 vs 26 losses on 12 maps.
-  Most losses happen when a worm hunts the convoy's *own* vibration, which no map of
-  where worms will surface lets the convoy dodge. The next lever is the planner, not the
-  model: for example, plan with risk predicted for the tick the convoy will reach each tile.
+- Downstream it does **not** save more convoys than the rule: on 36 maps the gap is inside the
+  noise, even with arrival-time planning. Most losses happen when a worm hunts the convoy's
+  *own* vibration, which no map of where worms will surface lets the convoy dodge.
+- Planning with arrival-time risk didn't change losses either, but it cut reroutes by about half,
+  so routes are much steadier. We tested it, measured it, and kept it for that reason.
 - What made the difference was the temporal and peak features. With raw per-tick readings only,
   ML lost to the rule (AUC 0.73 vs 0.86). Learning helps when the signal is noisy and depends
   on time.

@@ -79,3 +79,14 @@ def test_pause_and_resume():
     assert client.get("/api/state").json()["paused"] is True
     assert client.post("/api/resume").json() == {"paused": False}
     assert client.get("/api/state").json()["paused"] is False
+
+
+def test_switch_risk_model():
+    client.post("/api/reset", json={})
+    models = client.get("/api/state").json()["models"]
+    assert "rule" in models
+    r = client.post("/api/model", json={"name": "rule"})
+    assert r.status_code == 200 and r.json()["modelKey"] == "rule"
+    assert client.post("/api/model", json={"name": "nope"}).status_code == 422
+    if "ml" in models:
+        assert client.post("/api/model", json={"name": "ml"}).json()["modelKey"] == "ml"

@@ -13,7 +13,7 @@ from ..ledger.chain import Ledger
 from ..pathing.astar import Pos
 from ..pathing.planner import Planner
 from ..predict.features import Observation, SensorMemory
-from ..predict.model import RiskModel, load_model
+from ..predict.model import BaselineRiskModel, RiskModel, load_model
 from .terrain import Site, generate_terrain
 from .spice_ops import SpiceOps
 from .water_net import WaterNetwork
@@ -101,6 +101,12 @@ class World:
         self.terrain = generate_terrain(seed)
         self.planner = Planner(self.terrain)
         self.model: RiskModel = model or load_model()
+        # Both risk models stay loaded so the UI can switch between them live.
+        self.models: dict[str, RiskModel] = {"rule": BaselineRiskModel()}
+        if not isinstance(self.model, BaselineRiskModel):
+            self.models["ml"] = self.model
+        else:
+            self.models["rule"] = self.model
         self.tick = 0
         h, w = self.terrain.height, self.terrain.width
         self._ys, self._xs = np.mgrid[0:h, 0:w]
@@ -119,6 +125,8 @@ class World:
 
         self.observation = self.observe()
         self.risk = self.model.predict_grid(self.observation)
+        self.usual_risk = self.risk.copy()  # slow average of predictions: how risky a tile usually is
+        self._sync_planner()
         self.water = WaterNetwork(self)
         self.convoys: list[Convoy] = []
         n_spice = max(1, min(len(CONVOY_NAMES), config.SPICE_CONVOY_COUNT))
@@ -215,6 +223,26 @@ class World:
             self._maybe_replan(c, force=True)
         self.spice.dirty = True  # re-price the fields: one may now be too dangerous
         return t
+
+    @property
+    def model_key(self) -> str:
+        return next(k for k, m in self.models.items() if m is self.model)
+
+    def set_model(self, key: str) -> str:
+        """Switch the risk model live: the heatmap, routes and spice plan all follow."""
+        if key not in self.models:
+            raise ValueError(f"no {key!r} model here; available: {', '.join(self.models)}")
+        if self.models[key] is not self.model:
+            self.model = self.models[key]
+            self._refresh_risk()
+            self.usual_risk = self.risk.copy()  # the two models' risk scales differ: start the average afresh
+            self._sync_planner()
+            for c in self.convoys:
+                self._maybe_replan(c, force=True)
+            self.spice.dirty = True
+            label = "the trained ML model" if key == "ml" else "the hand-written rule"
+            self.emit("model", f"Risk now predicted by {label}")
+        return key
 
     def harvest_amount(self, field) -> float:
         """kg of spice one harvesting stint at this field yields."""
@@ -333,6 +361,13 @@ class World:
     def _refresh_risk(self) -> None:
         self.observation = self.observe()
         self.risk = self.model.predict_grid(self.observation)
+        a = 1.0 / config.SLOW_RISK_TICKS
+        self.usual_risk = (1 - a) * self.usual_risk + a * self.risk
+        self._sync_planner()
+
+    def _sync_planner(self) -> None:
+        """Arrival-time planning: far tiles are priced by their usual risk, near ones by risk now."""
+        self.planner.usual_risk = self.usual_risk if config.ARRIVAL_PLANNING else None
 
     def step(self) -> None:
         # self.events accumulates until the server broadcasts it and calls clear_events(),
@@ -396,4 +431,7 @@ class World:
             "towns": [t.to_dict() for t in self.water.towns],
             "water": self.water.summary(),
             "spice": self.spice.summary(),
+            "model": self.model.name,
+            "modelKey": self.model_key,
+            "models": list(self.models),
         }
