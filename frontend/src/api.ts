@@ -1,4 +1,4 @@
-import type { AnomalyFlag, LedgerEntry, ThumperView, VerifyResult, WaterSummary } from "./types";
+import type { AnomalyFlag, Fingerprint, LedgerEntry, ThumperView, VerifyResult, WaterSummary } from "./types";
 
 /** Where the backend lives. Empty in development (Vite proxies /api and /ws); set
  * VITE_BACKEND_URL (e.g. https://thumper-api.onrender.com) when the frontend is hosted apart. */
@@ -30,10 +30,12 @@ const post = <T>(path: string, data: unknown = {}) => call<T>(path, { method: "P
 export const api = {
   dropThumper: (x: number, y: number) => post<ThumperView>("/api/thumper", { x, y }),
   drought: (factor: number) => post<WaterSummary>("/api/drought", { factor }),
-  ledger: () => call<{ entries: LedgerEntry[]; flags: Record<string, AnomalyFlag> }>("/api/ledger"),
+  ledger: () =>
+    call<{ entries: LedgerEntry[]; flags: Record<string, AnomalyFlag>; published: Fingerprint[] }>("/api/ledger"),
   verify: () => call<VerifyResult>("/api/ledger/verify"),
-  sabotage: (index: number, amount: number, rehash = false) =>
-    post<LedgerEntry>("/api/ledger/sabotage", { index, amount, rehash }),
+  /** rehash: fix that record's own hash. rewrite: insider recomputes every hash after it too. */
+  sabotage: (index: number, amount: number, rehash = false, rewrite = false) =>
+    post<LedgerEntry>("/api/ledger/sabotage", { index, amount, rehash, rewrite }),
   reset: (seed?: number) => post<{ ok: boolean; seed: number }>("/api/reset", { seed }),
   pause: () => post<{ paused: boolean }>("/api/pause"),
   setModel: (name: "ml" | "rule") => post<{ model: string; modelKey: string }>("/api/model", { name }),

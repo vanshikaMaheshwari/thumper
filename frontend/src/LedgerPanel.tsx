@@ -1,18 +1,19 @@
 import { usePick, useT } from "./lens";
 import { useEffect, useRef, useState } from "react";
 import { api } from "./api";
-import type { AnomalyFlag, LedgerEntry, VerifyResult } from "./types";
+import type { AnomalyFlag, Fingerprint, LedgerEntry, VerifyResult } from "./types";
 
 interface Props {
   ledgerSize: number;
   flaggedCount: number;
+  published: Fingerprint | null; // latest fingerprint sent outside the server
   version: number; // bumped by the parent after an outside sabotage
   result: VerifyResult | null; // latest Verify result (shared with the control strip)
   onVerify: () => void;
   onSabotaged: () => void;
 }
 
-export function LedgerPanel({ ledgerSize, flaggedCount, version, result, onVerify, onSabotaged }: Props) {
+export function LedgerPanel({ ledgerSize, flaggedCount, published, version, result, onVerify, onSabotaged }: Props) {
   const t = useT();
   const pick = usePick();
   const [entries, setEntries] = useState<LedgerEntry[]>([]);
@@ -46,10 +47,10 @@ export function LedgerPanel({ ledgerSize, flaggedCount, version, result, onVerif
     load();
   }, [ledgerSize, flaggedCount, version]);
 
-  const sabotage = async (entry: LedgerEntry, rehash: boolean) => {
+  const sabotage = async (entry: LedgerEntry, rehash: boolean, rewrite = false) => {
     setError("");
     try {
-      await api.sabotage(entry.index, Math.round(entry.amount * 0.5), rehash);
+      await api.sabotage(entry.index, Math.round(entry.amount * 0.5), rehash, rewrite);
       onSabotaged();
       await load();
     } catch (e) {
@@ -57,7 +58,16 @@ export function LedgerPanel({ ledgerSize, flaggedCount, version, result, onVerif
     }
   };
 
+  const rewritten = result?.rewritten ?? [];
   const broken = new Set([...(result?.tampered ?? []), ...(result?.broken_links ?? [])]);
+  for (const [first, last] of rewritten) for (let i = first; i <= last; i++) broken.add(i);
+  const problems = [
+    result?.tampered.length ? `edited entry #${result.tampered.join(", #")}` : "",
+    result?.broken_links.length ? `chain breaks at #${result.broken_links.join(", #")}` : "",
+    rewritten.length
+      ? `records #${rewritten.map(([a, b]) => (a === b ? a : `${a}–#${b}`)).join(", #")} no longer match the published fingerprint`
+      : "",
+  ].filter(Boolean);
   const shown = entries.filter((e) => !onlyFlagged || flags[e.index]).reverse();
   const nFlagged = Object.keys(flags).length;
 
@@ -71,12 +81,25 @@ export function LedgerPanel({ ledgerSize, flaggedCount, version, result, onVerif
         <p className={result.ok ? "ok" : "bad"} role="status">
           {result.ok
             ? `OK: all ${result.checked} entries check out.`
-            : `BROKEN: ${result.tampered.length ? `edited entry #${result.tampered.join(", #")}` : ""}${
-                result.tampered.length && result.broken_links.length ? "; " : ""
-              }${result.broken_links.length ? `chain breaks at #${result.broken_links.join(", #")}` : ""}.`}
+            : `BROKEN: ${problems.join("; ")}.`}
         </p>
       )}
       {error && <p className="bad">{error}</p>}
+      <p className="fingerprint">
+        {published ? (
+          <>
+            {t("Published fingerprint")} · {t(`day ${published.day}`)}: <code>{published.hash.slice(0, 16)}</code>
+            <span className="muted">
+              {" "}
+              {t(`Sent by SMS to every sietch, covering records #0–#${published.index}. An insider who rewrites history can't match it.`)}
+            </span>
+          </>
+        ) : (
+          <span className="muted">
+            {t("At the end of each day the ledger's fingerprint (its latest hash) is sent by SMS to every sietch.")}
+          </span>
+        )}
+      </p>
       <p className="muted ledger-summary">
         {entries.length} records ·{" "}
         <span className={nFlagged ? "warn" : ""}>
@@ -125,6 +148,13 @@ export function LedgerPanel({ ledgerSize, flaggedCount, version, result, onVerif
                     </button>
                     <button className="small" onClick={() => sabotage(e, true)} title="Halve the delivered amount and rehash it">
                       Edit+rehash
+                    </button>
+                    <button
+                      className="small"
+                      onClick={() => sabotage(e, true, true)}
+                      title="Insider rewrite: halve the amount and recompute every hash after it. Only the published fingerprint catches this."
+                    >
+                      Rewrite
                     </button>
                   </td>
                 </tr>

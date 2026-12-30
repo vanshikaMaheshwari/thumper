@@ -37,7 +37,7 @@ export function Legend({ showRisk }: { showRisk: boolean }) {
           <circle cx="7" cy="7" r="6" fill="none" stroke="#fff0c8" strokeWidth="1.5" />
           <circle cx="7" cy="7" r="2.5" fill="#fff4d6" stroke="#1a1a1a" />
         </svg>
-        {pick("Thumper", "Controlled blast")}
+        {pick("Thumper", "Hazard alert")}
       </li>
       <li>
         <svg width="14" height="14" aria-hidden="true">

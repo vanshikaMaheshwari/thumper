@@ -102,8 +102,11 @@ tr.flagged td { background: #5a1a1a; }
 .small-text { font-size: 11px; }
 
 @media (max-width: 1100px) {
-  .layout { grid-template-columns: 1fr; }
+  /* minmax(0, …): a plain 1fr won't shrink below the widest table, which pushed the page sideways on narrow screens */
+  .layout { grid-template-columns: minmax(0, 1fr); }
 }
+.layout > *, .side > * { min-width: 0; }
+.panel { overflow-x: auto; } /* a wide table scrolls inside its panel, not the whole page */
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
 }
@@ -137,3 +140,6 @@ tr.flagged td { background: #6b1020; color: #fff; }
 .legend li { display: inline-flex; align-items: center; gap: 5px; }
 .convoys-box summary { cursor: pointer; font-size: 14px; margin: 4px 0; }
 .ev-model { color: #ff7ac8; }
+.fingerprint { margin: 4px 0 8px; font-size: 13px; padding: 6px 8px; border: 1px dashed var(--line); border-radius: 6px; }
+.fingerprint code { font-family: ui-monospace, Consolas, monospace; color: #ffd27a; }
+.ev-ledger_publish { color: #ffd27a; }

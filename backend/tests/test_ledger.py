@@ -61,3 +61,52 @@ def test_cannot_sabotage_structure_fields():
         ledger.tamper(1, prev_hash="0" * 64)
     with pytest.raises(IndexError):
         ledger.tamper(99, amount=1)
+
+
+def test_insider_rewrite_passes_internal_check_without_a_fingerprint():
+    """Why publishing matters: an insider who recomputes every hash leaves a valid chain."""
+    ledger = make_ledger()
+    ledger.tamper(1, rewrite=True, amount=1)
+    assert ledger.verify().ok
+
+
+def test_published_fingerprint_catches_insider_rewrite():
+    ledger = make_ledger()
+    ledger.publish(tick=150, day=1)  # covers #0-#4
+    ledger.append("water", "Station", "Sietch Kaal", 500, "L", tick=151)
+    ledger.publish(tick=300, day=2)  # covers #5
+    ledger.tamper(1, rewrite=True, amount=1)
+    result = ledger.verify()
+    assert result.tampered == [] and result.broken_links == []  # internally consistent...
+    assert not result.ok  # ...but it no longer matches what was published
+    assert result.rewritten == [[0, 4], [5, 5]]
+    assert result.to_dict()["first_bad_index"] == 0
+
+
+def test_published_fingerprint_closes_the_newest_entry_gap():
+    ledger = make_ledger()
+    ledger.publish(tick=150, day=1)
+    ledger.tamper(4, rehash=True, amount=1)
+    assert ledger.verify().rewritten == [[0, 4]]
+
+
+def test_deleting_published_records_is_caught():
+    ledger = make_ledger()
+    ledger.publish(tick=150, day=1)
+    del ledger.entries[3:]
+    assert ledger.verify().rewritten == [[0, 4]]
+
+
+def test_publish_is_a_noop_with_nothing_new():
+    ledger = Ledger()
+    assert ledger.publish(tick=150, day=1) is None
+    ledger = make_ledger()
+    assert ledger.publish(tick=150, day=1) is not None
+    assert ledger.publish(tick=300, day=2) is None
+    assert len(ledger.published) == 1
+
+
+def test_untouched_ledger_with_fingerprints_verifies_ok():
+    ledger = make_ledger()
+    ledger.publish(tick=150, day=1)
+    assert ledger.verify().ok

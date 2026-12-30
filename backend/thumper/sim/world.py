@@ -269,7 +269,7 @@ class World:
         cooling = self.tick - c.last_reroute_tick < config.REROUTE_COOLDOWN
         if cooling and not force and self._max_risk(c.remaining[: config.DANGER_LOOKAHEAD]) < config.DANGER_RISK:
             return
-        better = self.planner.replan(c.remaining, c.destination, self.risk)
+        better = self.planner.replan(c.remaining, c.destination, self.risk, key=c.id)
         if better is None:
             c.planned_risk = self._max_risk(c.remaining)
             return
@@ -374,6 +374,16 @@ class World:
         # so events from REST actions between ticks are not lost.
         self.tick += 1
 
+        if self.tick % config.DAY_TICKS == 0:
+            # End of day: publish the ledger's head hash outside the server, so an insider
+            # who rewrites history and recomputes every hash can't match it any more.
+            fp = self.ledger.publish(self.tick, self.tick // config.DAY_TICKS)
+            if fp:
+                self.emit(
+                    "ledger_publish",
+                    f"Day {fp.day} ledger fingerprint {fp.hash[:8]} sent to every sietch (covers records #0–#{fp.index})",
+                )
+
         for t in self.thumpers:
             t.ttl -= 1
         for t in [t for t in self.thumpers if t.ttl <= 0]:
@@ -428,6 +438,7 @@ class World:
             "events": self.events,
             "ledgerSize": len(self.ledger.entries),
             "flaggedCount": len(self.flagged),
+            "published": self.ledger.published[-1].to_dict() if self.ledger.published else None,
             "towns": [t.to_dict() for t in self.water.towns],
             "water": self.water.summary(),
             "spice": self.spice.summary(),

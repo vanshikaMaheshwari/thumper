@@ -101,7 +101,7 @@ export function useGuidedDemo(h: DemoHooks) {
         await api.dropThumper(spot.x, spot.y);
         await say([
             `A thumper dropped on ${spot.convoy}'s route, well ahead of it. Risk spikes around it, and the convoy reroutes on the same tick.`,
-            `A controlled blast on ${translate(spot.convoy, "real")}'s road ahead: crews set off unstable ground on purpose, away from traffic. Risk spikes there, and the truck reroutes instantly.`,
+            `A hazard alert on ${translate(spot.convoy, "real")}'s road ahead: sensors report strong ground shaking there. Risk spikes, and the truck reroutes instantly.`,
           ], 7000);
       }
 

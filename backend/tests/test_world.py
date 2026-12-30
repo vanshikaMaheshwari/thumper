@@ -105,3 +105,14 @@ def test_no_rapid_repeat_reroutes_without_danger():
             assert convoy.reroutes == after_drop
         else:
             after_drop = convoy.reroutes  # a real danger override is allowed
+
+
+def test_world_publishes_a_ledger_fingerprint_each_day():
+    w = make_world(seed=11)
+    for _ in range(2 * config.DAY_TICKS):
+        w.step()
+    assert len(w.ledger.entries) > 0
+    days = [fp.day for fp in w.ledger.published]
+    assert days and days == sorted(set(days)) and days[-1] <= 2
+    assert w.tick_message()["published"]["hash"] == w.ledger.published[-1].hash
+    assert w.ledger.verify().ok

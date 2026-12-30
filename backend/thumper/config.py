@@ -79,4 +79,9 @@ ASSIGN_HAZARD = 1.0  # how strongly predicted risk turns into expected losses
 # Planning with the risk at ARRIVAL time, not the risk now
 ARRIVAL_PLANNING = True  # False = price every tile with the current prediction (old planner)
 ARRIVAL_TAU_TICKS = 15.0  # the prediction horizon: trust "risk now" this long, then fade it
+
+# Replanning a moving convoy: "dstar_lite" repairs each convoy's last search when risk changes
+# (pathing/dstar_lite.py); "astar" re-runs A* from scratch every time (the old planner).
+REPLANNER = "dstar_lite"
+DSTAR_EPS = 0.25  # ignore tile-cost changes this small (about 2% risk): sensor noise isn't worth a repair
 SLOW_RISK_TICKS = 150  # the "usual risk" of a tile is a moving average over about a day

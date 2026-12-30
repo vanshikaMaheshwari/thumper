@@ -53,11 +53,13 @@ def astar(
     mu: float = 0.0,
     usual_risk: np.ndarray | None = None,
     weights: list[float] | None = None,
+    stats: dict | None = None,
 ) -> list[Pos] | None:
     """Cheapest path from start to goal (both included), or None if unreachable.
 
     With `usual_risk` and `weights`, a tile reached after k steps is priced with
     weights[k] x risk-now + (1 - weights[k]) x usual-risk: the risk expected on ARRIVAL.
+    If `stats` is given, stats["expanded"] counts the tiles searched (to compare with D* Lite).
     """
     h, w = passable.shape
     for x, y in (start, goal):
@@ -93,6 +95,8 @@ def astar(
         if cur in closed:
             continue
         closed.add(cur)
+        if stats is not None:
+            stats["expanded"] = stats.get("expanded", 0) + 1
         cx, cy = cur
         for dx, dy, dist in NEIGHBOURS:
             nx, ny = cx + dx, cy + dy

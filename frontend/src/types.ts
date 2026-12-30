@@ -72,6 +72,7 @@ export interface TickMsg {
   events: SimEvent[];
   ledgerSize: number;
   flaggedCount: number;
+  published: Fingerprint | null;
   towns: TownView[];
   spice: SpiceSummary;
   model: string; // e.g. "ml:HistGradientBoostingClassifier" or "baseline-rule"
@@ -140,7 +141,17 @@ export interface VerifyResult {
   checked: number;
   tampered: number[];
   broken_links: number[];
+  /** [first, last] ranges whose published fingerprint the chain no longer matches */
+  rewritten: [number, number][];
   first_bad_index: number | null;
+}
+
+/** A ledger head hash published outside the server once a day (sent to every sietch). */
+export interface Fingerprint {
+  index: number; // the last record it covers
+  hash: string;
+  tick: number;
+  day: number;
 }
 
 

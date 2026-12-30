@@ -167,7 +167,11 @@ export default function App() {
                     <span>
                       {banner.tampered.length
                         ? `Record #${banner.tampered.join(", #")} was edited after it was written.`
-                        : `The chain breaks at record #${banner.broken_links.join(", #")}.`}
+                        : banner.broken_links.length
+                          ? `The chain breaks at record #${banner.broken_links.join(", #")}.`
+                          : t(
+                              `History was rewritten: records #${banner.rewritten[0][0]}–#${banner.rewritten[0][1]} no longer match the fingerprint already sent to the sietches.`,
+                            )}
                     </span>
                   </>
                 )}
@@ -210,6 +214,7 @@ export default function App() {
           <LedgerPanel
             ledgerSize={sim.frame.ledgerSize}
             flaggedCount={sim.frame.flaggedCount}
+            published={sim.frame.published}
             version={ledgerVersion}
             result={verifyResult}
             onVerify={verify}

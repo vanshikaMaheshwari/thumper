@@ -15,7 +15,7 @@ Thumper tackles each one:
 
 | What goes wrong | What Thumper does | How |
 |---|---|---|
-| **Trucks drive into hazards.** Unstable slopes and sinkholes give way, and heavy-vehicle vibration can help set them off (as in Joshimath's subsidence and the Wayanad landslides). | **Predicts** where ground will fail next from cheap, noisy vibration sensors, and **reroutes** trucks around the danger the moment it appears. | ML model (gradient boosting on temporal sensor features) + risk-aware A* |
+| **Trucks drive into hazards.** Unstable slopes and sinkholes give way, and heavy-vehicle vibration can help set them off (as in Joshimath's subsidence and the Wayanad landslides). | **Predicts** where ground will fail next from cheap, noisy vibration sensors, and **reroutes** trucks around the danger the moment it appears. | ML model (gradient boosting on temporal sensor features) + risk-aware A*, repaired live with D* Lite |
 | **Trucks go to the wrong place.** The nearest depot isn't always the best when the road there is dangerous. | Sends each truck to the depot worth the most **after pricing in road risk**. | Assignment optimisation (Hungarian algorithm) |
 | **Water is shared unfairly.** In a shortage, first-come, first-served leaves some villages with nothing (as in drought-hit cities that run on tankers). | **Rations water fairly**: every village gets the same share of its need, and villages whose roads are cut off are planned around. | Max-min fair linear programme |
 | **Aid disappears on the way.** Tankers deliver less than they were loaded with ("tanker mafia"), and records get edited afterwards. | Flags **suspicious deliveries** automatically and **proves** whether any record was altered. | IsolationForest anomaly detection + SHA-256 hash-chained ledger |
@@ -31,7 +31,7 @@ drought tanker programmes, and mining or hill-road operators managing unstable g
 | Real world | Arrakis (track theme) |
 |---|---|
 | Ground collapse (landslide, sinkhole) | Sandworm surfacing |
-| Controlled blast (setting off unstable ground on purpose, away from traffic) | Thumper (decoy that lures worms) |
+| Hazard alert (sensors report strong ground shaking at a spot: an aftershock, a slope starting to move) | Thumper (vibration source that draws worms) |
 | Supply truck, supply depot | Spice harvester, spice field |
 | Village, water plant | Sietch, wind-trap station |
 | Aid diversion | Cargo skimming |
@@ -50,6 +50,7 @@ What a judge can do in the demo (all controls sit in the strip above the map; na
 | **Drop thumper**, then click open sand | A thumper starts pounding. Predicted risk blooms around it; convoys whose route crosses it reroute in the same tick. Worms are drawn to it as a decoy. |
 | **Drought** | The wind-trap station's daily supply halves. A max-min fair LP resets every town's quota to the same share of need (first-come is shown for contrast); towns drain their stored water and tankers ration deliveries. Every delivery goes into the ledger. Towns whose every tanker route is too risky are cut off and their share goes to the rest. |
 | **Sabotage a record** (or **Edit / Edit+rehash** on a ledger row) | Halves a past record's delivered amount without fixing its hash. **Verify ledger** puts a big banner over the map naming exactly which entry was edited, and the row turns red in the ledger. |
+| **Rewrite** on a ledger row | The insider attack: halves the amount **and recomputes every hash after it**, so the chain checks out internally. Verify still catches it, because the chain no longer matches the **published fingerprint**: the head hash sent to every sietch at the end of each day (shown above the ledger table). |
 | *(automatic)* | Every delivery records what was **loaded** and what was **delivered**. Now and then a crew skims cargo. An IsolationForest flags those records as **⚠ suspicious** and the event log says who did it. |
 | **Pause / Resume** | Freezes the world mid-demo so you can explain what's on screen. Every open browser sees it. |
 | **Risk heatmap** | Shows or hides the predicted worm risk, in magenta over dimmed sand. Worm surfacings appear as red pulsing rings either way. |
@@ -76,18 +77,18 @@ The app opens in the **Real world** view, and the script uses its words. End by 
 |---|---|---|---|
 | 0:00 | Nothing, just let it run. | "After a landslide or flood, relief trucks and water tankers have to cross unstable ground. Heavy vehicles can set it off, and nobody can see where it will give way next." | Orange supply trucks, blue tankers, the water plant in the middle, the four villages in the corners. |
 | 0:10 | Click **Rule**, then **ML** in the risk-model switch. | "Magenta is where we predict the ground will collapse next, from cheap noisy vibration sensors. That was a hand-written rule; this is our trained model. It beats the rule 2.3× on average precision." | The magenta patches changing shape. |
-| 0:22 | **Controlled blast**, then click unstable ground on a moving truck's dashed route, well ahead of it. | "Crews can set off unstable ground on purpose, away from traffic. Risk spikes there, and every truck whose road crosses it reroutes instantly." | The rings, the truck's dashed route bending away, "rerouted" in Events. |
+| 0:22 | **Hazard alert**, then click unstable ground on a moving truck's dashed route, well ahead of it. | "A sensor reports strong ground shaking here, say an aftershock. Risk spikes, and every truck whose road crosses it reroutes instantly." | The rings, the truck's dashed route bending away, "rerouted" in Events. |
 | 0:32 | Tick **Ground truth** for a few seconds, then untick. | "This is where the ground is really failing. The model never sees it; it only has the sensors." | Pink rings. |
 | 0:40 | Scroll to **Supply dispatch**. | "Each truck goes to the depot worth the most once road risk is priced in, an assignment problem solved exactly. Over 12 maps that delivered 20% more supplies than 'nearest depot', with 58% fewer trucks lost." | The "+N%" figure; a "switched to …" line in Events if one appears. |
 | 0:52 | Press **Drought**. | "The water plant's output just halved. Our optimiser rations it so every village gets the same share of its need: 55% each. First-come, first-served would leave one village with nothing." | Water panel: equal quota bars, "55% vs 0%". |
 | 1:05 | Scroll to **Ledger**. Tick **only flagged**. | "Every delivery records what was loaded and what arrived. This tanker arrived short, and our anomaly detector flagged it as possible diversion, even though the record itself is valid." | The ⚠ possible diversion row, loaded → delivered. |
-| 1:15 | Press **Sabotage a record**, then **Verify ledger**. | "Now someone edits an old record to cover it up. Every record is hashed into the next, so Verify names exactly which one was changed." | The red banner and the red ledger row. |
+| 1:15 | Press **Sabotage a record**, then **Verify ledger**. | "Now someone edits an old record to cover it up. Every record is hashed into the next, so Verify names exactly which one was changed. And even an insider who recomputes every hash is caught: each evening the ledger's fingerprint goes out by SMS to every village." | The red banner and the red ledger row; then the fingerprint box above the table (optionally **Rewrite** a row and Verify again). |
 | 1:25 | Press **End drought**, then click **Arrakis**. | "Same engine, and it's also the hackathon's Arrakis: trucks are spice harvesters, collapses are sandworms. Predict the hazard, route around it, share water fairly, catch every diversion." | The labels changing. |
 
 **If something doesn't happen on cue**
 
-- *No reroute after a controlled blast:* the truck's route didn't cross the danger.
-  Set off another one right on its dashed line, or say "it was already clear of it" and move on.
+- *No reroute after a hazard alert:* the truck's route didn't cross the danger.
+  Raise another one right on its dashed line, or say "it was already clear of it" and move on.
 - *No flagged record yet:* the detector needs 8 deliveries of one kind before it judges.
   Do the sabotage first, which gets flagged as well, then show the filter.
 - *Supply dispatch shows no gain right now:* the nearest depots happen to be the safest at that
@@ -195,7 +196,7 @@ flowchart LR
   end
 
   Predict["predict/: noisy Observation -> risk grid<br/>baseline rule | scikit-learn model"]
-  Path["pathing/: A* cost = dist + λ·risk + μ·own vibration<br/>replan on risk change"]
+  Path["pathing/: A* cost = dist + λ·risk + μ·own vibration<br/>D* Lite repairs routes on risk change"]
   Opt["optimise/: water max-min LP (HiGHS),<br/>spice assignment (Hungarian)"]
   Ledger["ledger/: SHA-256 hash chain + verify"]
 
@@ -227,7 +228,7 @@ thumper/
 │  │  ├─ pathing/           astar.py, planner.py
 │  │  ├─ optimise/          water.py, spice.py, spice_benchmark.py
 │  │  └─ ledger/            chain.py
-│  ├─ tests/                A*, ledger, water, world, API
+│  ├─ tests/                A*, D* Lite, ledger, water, world, API
 │  └─ models/               trained model + report (git-ignored)
 └─ frontend/
    ├─ vite.config.ts        dev proxy /api and /ws to the backend
@@ -301,6 +302,7 @@ share a home to the same field along the same route, where they get swallowed to
 | Threat | Caught by | How |
 |---|---|---|
 | Someone **edits** a record after it was written | Hash chain (`ledger/chain.py`) | Every record's SHA-256 covers its contents and the previous hash. **Verify** names the edited record, or where the chain breaks. |
+| An **insider who runs the server** edits a record and recomputes every hash after it | Published fingerprint (`Ledger.publish`) | At the end of each day the head hash is copied outside the server (in the story: an SMS to every village). A rewritten chain can't match it, so **Verify** reports which day's records were rewritten. |
 | A crew **skims** cargo and writes an honest-looking record | Anomaly detector (`ledger/anomaly.py`) | IsolationForest per cargo kind on (loaded, delivered, delivered/loaded). It flags records that are outliers **and** are missing more than 5%. |
 
 Why an IsolationForest and not just a fixed threshold? Normal road losses aren't known in
@@ -309,15 +311,45 @@ itself. Over 30 simulated ledgers it flagged 88% of skims with no false alarms. 
 records of a cargo kind before it judges anything. It runs in a background thread (about
 0.3 s), so the map never stutters.
 
+## Replanning with D* Lite
+
+A moving convoy doesn't re-run A* from scratch when risk changes. Each convoy keeps a
+**D* Lite** search (`pathing/dstar_lite.py`, Koenig & Likhachev 2002): it searches backwards
+from the destination and, when risk changes or the convoy moves on, repairs only the part of
+the search those changes touch. `config.REPLANNER = "astar"` switches back to plain A*.
+
+- **Same answers as A\*:** tests check that D* Lite's route costs exactly what A*'s does, on
+  random maps and after 15 rounds of moving and changing costs (`tests/test_dstar_lite.py`).
+- **Where it shines:** when changes are local (a hazard flaring up near the convoy), 20
+  repairs searched **421 tiles vs 40,963** for A* from scratch, about 12× faster.
+- **On this simulation (12 maps × 1,200 ticks):**
+
+| | A* from scratch | D* Lite |
+|---|---|---|
+| Time spent replanning | 219 s | 216 s |
+| Reroutes | 249 | 211 (−15%) |
+| Convoys lost | 168 | 178 |
+| Deliveries | 1,184 | 1,178 |
+
+The time is a tie because risk here changes everywhere, not just near the convoy. D* Lite's
+advantage grows with map size and with how local the changes are (real sensor networks).
+Tile costs for D* Lite blend risk-now and usual risk by straight-line distance from the
+convoy (A* uses steps along the route), and changes under 2% risk are ignored as noise.
+
 ## Honest limitations
 
 - Everything is simulated: terrain, worms and sensors are synthetic, tuned to be
   interesting, not to match any real system.
 - The ML model beats the rule at prediction (2.26× average precision) but ties it on convoys lost
   (36 maps), with or without arrival-time planning.
-- Replanning re-runs full A* on a 60×40 grid; D* Lite would be needed for much larger maps.
-- The ledger catches edits to any entry except a rehashed edit of the *newest* entry;
-  publishing the head hash closes that gap (see `test_ledger.py`).
+- D* Lite is not faster than A* *on this map*: the risk field is noisy everywhere and
+  arrival-time pricing shifts as a convoy moves, so ~80 tile costs change between replans
+  and a repair costs about what a fresh A* does (see "Replanning with D* Lite"). It also
+  lost slightly more convoys on 12 maps (178 vs 168), mostly within map-to-map noise.
+- The published fingerprint only protects records up to the last publish (once a day,
+  every 30 s in the demo). Records written since then can still be rewritten unnoticed
+  until the next one. In the demo the fingerprint stays on the same server; in real use
+  it must go somewhere the operator can't edit (SMS to villages, a public notice board).
 - One shared world per backend process; no auth, no persistence across restarts.
 - The spice benchmark uses the rule risk model (the ML model makes it ~5× slower). With the ML
   model live, fields with a harvester working read as high risk, because harvesting is noisy and

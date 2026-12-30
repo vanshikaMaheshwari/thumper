@@ -120,6 +120,7 @@ class SabotageIn(BaseModel):
     index: int
     amount: float
     rehash: bool = False
+    rewrite: bool = False  # insider rewrite: recompute every hash after the edit
 
 
 class ResetIn(BaseModel):
@@ -173,7 +174,11 @@ def water() -> dict:
 def ledger() -> dict:
     """All records, plus the anomaly detector's flags (index -> score, ratio, reason)."""
     w = runner.world
-    return {"entries": w.ledger.to_list(), "flags": {str(i): f for i, f in w.flagged.items()}}
+    return {
+        "entries": w.ledger.to_list(),
+        "flags": {str(i): f for i, f in w.flagged.items()},
+        "published": [fp.to_dict() for fp in w.ledger.published],
+    }
 
 
 @app.get("/api/ledger/verify")
@@ -184,10 +189,13 @@ def verify() -> dict:
 @app.post("/api/ledger/sabotage")
 def sabotage(body: SabotageIn) -> dict:
     try:
-        entry = runner.world.ledger.tamper(body.index, rehash=body.rehash, amount=round(body.amount, 2))
+        entry = runner.world.ledger.tamper(
+            body.index, rehash=body.rehash, rewrite=body.rewrite, amount=round(body.amount, 2)
+        )
     except IndexError as e:
         raise HTTPException(status_code=404, detail=str(e)) from None
-    runner.world.emit("sabotage", f"Ledger entry #{body.index} was edited", index=body.index)
+    how = " and every hash after it recomputed" if body.rewrite else ""
+    runner.world.emit("sabotage", f"Ledger entry #{body.index} was edited{how}", index=body.index)
     runner._audited_size = -1  # an edited amount can also look suspicious: re-audit next tick
     return entry.to_dict()
 
